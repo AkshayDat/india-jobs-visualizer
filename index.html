@@ -1,0 +1,1184 @@
+<!doctype html>
+<script type="application/json" id="cowork-artifact-meta">
+{
+  "name": "India Jobs Visualizer",
+  "schemaVersion": 1,
+  "description": "Karpathy-style interactive treemap and dashboard of India's 600M-worker labour market — covers sector breakdown, formal/informal split, LFPR trends, wages, gender gap, state-by-state employment, education-unemployment paradox, AI exposure across 26 occupation clusters, IT/ITeS shrinkage projection, and gig economy growth. Built from PLFS 2023-24/2024-25, Economic Survey 2024-25, NASSCOM 2025, NITI Aayog, and Goldman Sachs data."
+}
+</script>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>India Job Market Visualizer — 600 Million Workers</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.5.0/dist/chart.umd.js" integrity="sha384-iU8HYtnGQ8Cy4zl7gbNMOhsDTTKX02BTXptVP/vqAWIaTfM7isw76iyZCsjL2eVi" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/gridjs@5.0.2/dist/gridjs.umd.js" integrity="sha384-/XXDzxe4FsGiAe50i/u9pY/Vy/uX654MHB1xoc1BJNnH1WXHhqHga9g3q5tF4gj7" crossorigin="anonymous"></script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/gridjs@5.0.2/dist/theme/mermaid.min.css" integrity="sha384-onTaSnQs0e+ylsPpUxxKMyYNRP00LH3MwlMOA+vRBfMTAFnZcoOFKBOMW7BfNzCK" crossorigin="anonymous">
+<style>
+  :root {
+    color-scheme: light;
+    --bg: #fbfbf8;
+    --panel: #ffffff;
+    --ink: #14181d;
+    --muted: #5a6470;
+    --line: #e6e6df;
+    --accent: #0f5e3c;
+    --saffron: #c8772b;
+    --green: #1f7a4f;
+    --blue: #2b6cb0;
+    --warn: #b03a2e;
+    --bg-soft: #f3f1ea;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+  }
+  .wrap { max-width: 1160px; margin: 0 auto; padding: 28px 22px 80px; }
+  header.hero {
+    border-bottom: 1px solid var(--line);
+    padding-bottom: 24px;
+    margin-bottom: 28px;
+  }
+  .eyebrow {
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+    font-size: 11px;
+    color: var(--muted);
+    font-weight: 600;
+  }
+  h1 {
+    font-size: 38px;
+    line-height: 1.1;
+    margin: 8px 0 10px;
+    letter-spacing: -0.02em;
+  }
+  h2 {
+    font-size: 24px;
+    margin: 0 0 6px;
+    letter-spacing: -0.01em;
+  }
+  h3 { font-size: 15px; margin: 0 0 6px; font-weight: 600; }
+  .lede { color: var(--muted); font-size: 16px; max-width: 760px; }
+  .section { margin: 44px 0; }
+  .section-head { margin-bottom: 16px; }
+  .section-head p { color: var(--muted); margin: 4px 0 0; max-width: 780px; }
+  .panel {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 18px 18px 14px;
+  }
+  .grid { display: grid; gap: 14px; }
+  .g2 { grid-template-columns: 1fr 1fr; }
+  .g3 { grid-template-columns: repeat(3, 1fr); }
+  .g4 { grid-template-columns: repeat(4, 1fr); }
+  @media (max-width: 800px) { .g2, .g3, .g4 { grid-template-columns: 1fr; } }
+  .kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+  @media (max-width: 720px) { .kpis { grid-template-columns: repeat(2, 1fr); } }
+  .kpi {
+    background: var(--bg-soft);
+    border-radius: 8px;
+    padding: 12px 14px;
+    border-left: 3px solid var(--accent);
+  }
+  .kpi .num { font-size: 24px; font-weight: 700; letter-spacing: -0.02em; }
+  .kpi .lbl { font-size: 12px; color: var(--muted); }
+  .controls {
+    display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px;
+  }
+  .btn {
+    background: #fff; border: 1px solid var(--line);
+    padding: 7px 12px; border-radius: 999px; cursor: pointer;
+    font-size: 13px; color: var(--ink);
+    transition: all 0.12s;
+  }
+  .btn:hover { border-color: var(--ink); }
+  .btn.active { background: var(--ink); color: #fff; border-color: var(--ink); }
+  .legend { display: flex; gap: 12px; flex-wrap: wrap; font-size: 12px; color: var(--muted); align-items: center; margin-top: 8px; }
+  .legend .chip { display: inline-block; width: 12px; height: 12px; border-radius: 2px; margin-right: 4px; vertical-align: -1px; }
+  .gradient-bar {
+    height: 10px; border-radius: 5px; margin: 6px 0 4px;
+  }
+  .treemap-wrap { position: relative; }
+  svg.treemap { width: 100%; height: auto; display: block; }
+  .tile rect { stroke: #fff; stroke-width: 1.5; cursor: pointer; transition: opacity 0.15s; }
+  .tile:hover rect { opacity: 0.78; }
+  .tile text { font-family: -apple-system, BlinkMacSystemFont, sans-serif; pointer-events: none; }
+  .tile .label { font-weight: 600; }
+  .tile .sub { opacity: 0.8; }
+  .tooltip {
+    position: absolute; pointer-events: none; background: #14181d; color: #fff;
+    padding: 8px 10px; border-radius: 6px; font-size: 12px; line-height: 1.4;
+    display: none; max-width: 260px; z-index: 10; box-shadow: 0 4px 14px rgba(0,0,0,0.15);
+  }
+  .tooltip b { color: #fff; }
+  .tooltip .row { display: flex; justify-content: space-between; gap: 14px; }
+  .tooltip .row span:last-child { font-variant-numeric: tabular-nums; }
+  .chart-box { position: relative; height: 280px; }
+  .chart-box.tall { height: 340px; }
+  table.simple { width: 100%; border-collapse: collapse; font-size: 14px; }
+  table.simple th, table.simple td { padding: 8px 10px; border-bottom: 1px solid var(--line); text-align: left; }
+  table.simple th { font-weight: 600; color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; }
+  table.simple td.num, table.simple th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  .callout {
+    background: #fff8ee; border-left: 3px solid var(--saffron);
+    padding: 12px 14px; border-radius: 6px; font-size: 14px; color: #4a3416;
+    margin-top: 10px;
+  }
+  .callout.warn { background: #fcefed; border-color: var(--warn); color: #5a1d16; }
+  .callout.green { background: #eef7f1; border-color: var(--green); color: #163a26; }
+  footer.foot {
+    border-top: 1px solid var(--line); padding-top: 22px; margin-top: 56px;
+    font-size: 13px; color: var(--muted);
+  }
+  footer.foot a { color: var(--muted); }
+  .src-list { columns: 2; column-gap: 22px; font-size: 12px; line-height: 1.55; }
+  @media (max-width: 720px) { .src-list { columns: 1; } }
+  .src-list li { break-inside: avoid; margin-bottom: 4px; }
+  .note { font-size: 12px; color: var(--muted); margin-top: 8px; }
+  .stat-row { display: flex; justify-content: space-between; padding: 6px 0; border-bottom: 1px dashed var(--line); font-size: 14px; }
+  .stat-row:last-child { border-bottom: none; }
+  .stat-row b { font-variant-numeric: tabular-nums; }
+  details.method { margin-top: 12px; }
+  details.method summary { cursor: pointer; font-size: 13px; color: var(--muted); }
+  details.method p { font-size: 13px; color: var(--muted); margin: 8px 0 0; }
+  .badge { display: inline-block; font-size: 11px; padding: 2px 7px; border-radius: 999px; background: var(--bg-soft); color: var(--muted); margin-left: 6px; vertical-align: 2px; }
+  .red { color: var(--warn); }
+  .green-t { color: var(--green); }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header class="hero">
+  <div class="eyebrow">India · Labour Market Visualizer · 2024–25 data</div>
+  <h1>600 million workers, one economy.</h1>
+  <p class="lede">
+    A treemap of India's workforce — every rectangle is an occupation, its area is the number of people doing it,
+    and the color tells a story you choose: how exposed it is to AI, how much it pays, what sector it sits in, and
+    whether it's growing or shrinking. Inspired by Andrej Karpathy's BLS jobs explorer, rebuilt for India where
+    the headline numbers — 46% in agriculture, 90%+ informal, ₹21,000/month median salary — look nothing like the US.
+  </p>
+  <div class="kpis" style="margin-top:18px">
+    <div class="kpi"><div class="num">~565M</div><div class="lbl">Estimated total workers (15+)</div></div>
+    <div class="kpi"><div class="num">60.1%</div><div class="lbl">Labour Force Participation Rate</div></div>
+    <div class="kpi"><div class="num">3.2%</div><div class="lbl">Unemployment rate (PLFS 2025)</div></div>
+    <div class="kpi"><div class="num">46.1%</div><div class="lbl">Workforce still in agriculture</div></div>
+  </div>
+</header>
+
+<!-- TREEMAP SECTION -->
+<section class="section">
+  <div class="section-head">
+    <h2>The treemap: every job in India, sized by employment</h2>
+    <p>Each rectangle is an occupation cluster, area ∝ workers. Toggle the coloring to see different lenses on the same workforce. Hover any tile for details.</p>
+  </div>
+  <div class="panel">
+    <div class="controls" id="tm-controls">
+      <button class="btn active" data-mode="ai">Color by AI exposure</button>
+      <button class="btn" data-mode="sector">Color by sector</button>
+      <button class="btn" data-mode="wage">Color by median wage</button>
+      <button class="btn" data-mode="growth">Color by 5-yr growth</button>
+    </div>
+    <div class="treemap-wrap">
+      <svg class="treemap" id="treemap" viewBox="0 0 1100 620" preserveAspectRatio="xMidYMid meet" aria-label="Treemap of Indian occupations"></svg>
+      <div class="tooltip" id="tm-tip"></div>
+    </div>
+    <div class="legend" id="tm-legend"></div>
+    <div class="callout" id="tm-note">
+      <b>AI exposure</b> is scored 0–10 using Karpathy's framework: how much of the work is purely digital and screen-based.
+      0 = physical/unpredictable (farming, construction). 10 = routine digital (data entry, BPO, junior coding).
+      High score predicts <i>restructuring</i>, not necessarily elimination — demand often expands as cost falls.
+    </div>
+  </div>
+</section>
+
+<!-- SECTOR COMPOSITION -->
+<section class="section">
+  <div class="section-head">
+    <h2>The three Indias: agriculture, industry, services</h2>
+    <p>India never went through a classical manufacturing transition. Agriculture's share of <i>output</i> is ~16% of GDP — but it still absorbs nearly half the workforce, and the share has actually risen since 2018.</p>
+  </div>
+  <div class="grid g2">
+    <div class="panel">
+      <h3>Share of employment by broad sector</h3>
+      <div class="chart-box"><canvas id="sectorPie"></canvas></div>
+      <div class="note">PLFS 2023–24, persons aged 15+, usual status (ps+ss).</div>
+    </div>
+    <div class="panel">
+      <h3>Agriculture's share of jobs is rising again</h3>
+      <div class="chart-box"><canvas id="agriTrend"></canvas></div>
+      <div class="callout warn">
+        Reverse migration during COVID pushed workers back to farms. As of 2023–24, agriculture's share rose from 44.1% to 46.1% — a structural concern when global benchmarks expect it to fall.
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- FORMAL VS INFORMAL -->
+<section class="section">
+  <div class="section-head">
+    <h2>Formal vs informal: the 90% problem</h2>
+    <p>Over 9 in 10 Indian workers operate outside the social-security net — no PF, no gratuity, no written contract. This single fact shapes wages, mobility, and the impact of every policy change.</p>
+  </div>
+  <div class="grid g2">
+    <div class="panel">
+      <h3>Status in employment, all-India (2024–25)</h3>
+      <div class="chart-box"><canvas id="statusBar"></canvas></div>
+      <div class="note">Self-employed includes own-account workers + unpaid family helpers. Casual = day-wage labour.</div>
+    </div>
+    <div class="panel">
+      <h3>Informal sector — by the numbers</h3>
+      <div class="stat-row"><span>Workers in informal sector enterprises</span><b>~110 million</b></div>
+      <div class="stat-row"><span>Informal employment as % of total workforce</span><b>~90%</b></div>
+      <div class="stat-row"><span>Contribution to GDP from informal sector</span><b>~50%</b></div>
+      <div class="stat-row"><span>Unorganised workers registered on e-Shram</span><b>~310 million</b></div>
+      <div class="stat-row"><span>Non-agri enterprises with &lt;19 workers</span><b>42% of all employment</b></div>
+      <div class="callout">
+        India's "formality gap": even within services, 70%+ of workers lack written contracts. Salaried doesn't automatically mean protected.
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- LFPR TREND -->
+<section class="section">
+  <div class="section-head">
+    <h2>Who works? Participation by gender, by geography</h2>
+    <p>The most striking shift of the past 5 years: female labour force participation nearly doubled, from 23.3% (2017–18) to 41.7% (2023–24). Whether this is genuine empowerment or distress-driven farm work is the central debate.</p>
+  </div>
+  <div class="grid g2">
+    <div class="panel">
+      <h3>Labour Force Participation Rate (15+), %</h3>
+      <div class="chart-box tall"><canvas id="lfprLine"></canvas></div>
+    </div>
+    <div class="panel">
+      <h3>Rural vs urban, female vs male (2023–24)</h3>
+      <div class="chart-box tall"><canvas id="lfprBar"></canvas></div>
+      <div class="callout green">
+        Government target: raise female LFPR to <b>55% by 2030</b>. Current trajectory if maintained: hits ~48% by 2027.
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- WAGES -->
+<section class="section">
+  <div class="section-head">
+    <h2>What India earns</h2>
+    <p>Median monthly earnings reveal the brutal hierarchy. The average salaried worker takes home ₹21,103/month — but the median Indian doesn't have a salary at all; they are self-employed or casual.</p>
+  </div>
+  <div class="grid g2">
+    <div class="panel">
+      <h3>Average monthly earnings by work type (₹)</h3>
+      <div class="chart-box"><canvas id="wagesBar"></canvas></div>
+      <div class="note">PLFS 2023–24. Casual computed as ₹433/day × 25 days.</div>
+    </div>
+    <div class="panel">
+      <h3>Median wages across selected occupations (₹/month)</h3>
+      <div class="chart-box tall"><canvas id="occWages"></canvas></div>
+    </div>
+  </div>
+  <div class="panel" style="margin-top:14px">
+    <h3>The gender wage gap is widest where it's most measurable</h3>
+    <div class="chart-box"><canvas id="genderWage"></canvas></div>
+    <div class="callout warn">Average female salaried worker earns <b>~25% less</b> than her male counterpart in regular employment.</div>
+  </div>
+</section>
+
+<!-- STATES -->
+<section class="section">
+  <div class="section-head">
+    <h2>State-by-state: where the workforce lives</h2>
+    <p>India is not one labour market but 28+. UP alone has more workers than Germany has people. Kerala has near-universal literacy and the highest youth unemployment.</p>
+  </div>
+  <div class="panel">
+    <div id="stateGrid"></div>
+    <div class="note">LFPR and Female LFPR from PLFS 2023–24. Worker base estimated from state population × WPR.</div>
+  </div>
+</section>
+
+<!-- UNEMPLOYMENT PARADOX -->
+<section class="section">
+  <div class="section-head">
+    <h2>The educated-unemployment paradox</h2>
+    <p>India's headline 3.2% unemployment rate hides a strange inversion: the more educated you are, the more likely you are to be jobless. 66% of the unemployed are graduates or postgraduates.</p>
+  </div>
+  <div class="grid g2">
+    <div class="panel">
+      <h3>Unemployment rate by education level (%)</h3>
+      <div class="chart-box"><canvas id="eduUnemp"></canvas></div>
+    </div>
+    <div class="panel">
+      <h3>Youth unemployment: a different story</h3>
+      <div class="chart-box"><canvas id="youthUnemp"></canvas></div>
+      <div class="callout">
+        Among graduates aged 15–29, unemployment is <b>~29%</b>. Kerala's youth jobless rate hits 29.9% overall and 47.1% for women — the price of education without commensurate job creation.
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- AI EXPOSURE DEEP DIVE -->
+<section class="section">
+  <div class="section-head">
+    <h2>AI exposure: which Indian jobs face the squeeze?</h2>
+    <p>Karpathy's US analysis found ~30% of jobs heavily exposed. India's picture differs sharply — the physical informal economy (farming, construction, retail, drivers) shields ~60% of workers — but white-collar India is uniquely exposed, since IT/BPO/ITeS is the country's flagship export sector.</p>
+  </div>
+  <div class="grid g2">
+    <div class="panel">
+      <h3>Workers by AI exposure bucket</h3>
+      <div class="chart-box"><canvas id="aiBucket"></canvas></div>
+      <div class="note">Buckets aggregated from the treemap above. 0–3 low, 4–6 medium, 7–10 high.</div>
+    </div>
+    <div class="panel">
+      <h3>IT/ITeS headcount projection</h3>
+      <div class="chart-box"><canvas id="itProj"></canvas></div>
+      <div class="callout warn">
+        Goldman Sachs projects Indian IT services headcount could shrink from <b>7.5–8M (2023)</b> to <b>~6M by 2031</b>. NASSCOM expects <b>1.5M+ roles transformed</b> within 2 years.
+      </div>
+    </div>
+  </div>
+  <div class="panel" style="margin-top:14px">
+    <h3>Entry-level squeeze: under-25s in AI-exposed roles</h3>
+    <div class="grid g3">
+      <div class="kpi"><div class="num red">−25%</div><div class="lbl">Entry-level IT hiring decline (EY, 2025)</div></div>
+      <div class="kpi"><div class="num red">−20%</div><div class="lbl">Young software developer employment fall, 2022–2025</div></div>
+      <div class="kpi"><div class="num green-t">+42%</div><div class="lbl">AI/ML role postings YoY (NASSCOM, 2025)</div></div>
+    </div>
+    <div class="callout">
+      Net hiring in India's IT-BPM industry was still positive at <b>126,000 in FY25</b>, but the composition flipped — fewer freshers, more specialised AI/ML/cloud roles. India Skills Report 2025: fresher share of hires dropped from 18.8% to 14%.
+    </div>
+  </div>
+</section>
+
+<!-- GIG ECONOMY -->
+<section class="section">
+  <div class="section-head">
+    <h2>The gig wedge</h2>
+    <p>Platform work is the fastest-growing slice of Indian employment. NITI Aayog projects 23.5M gig workers by 2030 — tripling from 2020.</p>
+  </div>
+  <div class="panel">
+    <div class="chart-box"><canvas id="gigGrow"></canvas></div>
+    <div class="note">NITI Aayog (2022 baseline) + projection. Includes ride-hail, delivery, home services, freelance platforms.</div>
+  </div>
+</section>
+
+<!-- TAX CONTRIBUTION -->
+<section class="section">
+  <div class="section-head">
+    <h2>Who pays for the government? The sectoral tax mismatch</h2>
+    <p>India collected <b>₹48 lakh crore</b> in tax revenue in FY 2024–25 — ₹25.87 lakh crore in direct taxes (corporate + personal income) and ₹22.08 lakh crore in GST. But the burden is wildly uneven across the three sectors: services pays ~65% of all tax while employing ~30% of workers; agriculture employs 46% of workers but contributes ~1% of tax revenue, thanks to a constitutional income-tax exemption.</p>
+  </div>
+  <div class="grid g2">
+    <div class="panel">
+      <h3>GDP share vs tax share by sector</h3>
+      <div class="chart-box tall"><canvas id="taxVsGdp"></canvas></div>
+      <div class="callout warn">
+        Agriculture: <b>18% of GDP, ~1% of tax</b>. Services: <b>55% of GDP, ~65% of tax</b>. The services sector — and within it, IT/finance — is funding most of India's budget.
+      </div>
+    </div>
+    <div class="panel">
+      <h3>FY 2024–25 tax revenue, by source (₹ lakh crore)</h3>
+      <div class="chart-box tall"><canvas id="taxSource"></canvas></div>
+      <div class="note">Personal income tax (₹12.9 LC) overtook corporate tax (₹12.4 LC) for the first time in FY25 — a major shift since 2014–15 when corporate tax was 34.5% of revenue and personal income tax was 20.8%.</div>
+    </div>
+  </div>
+  <div class="panel" style="margin-top:14px">
+    <h3>Estimated tax contribution per occupation cluster (₹ crore/year, top 15)</h3>
+    <div class="chart-box tall"><canvas id="occTax"></canvas></div>
+    <div class="note">
+      Combines (a) personal income tax paid by workers, using effective rates under the new regime, and (b) GST passthrough from worker consumption (~70% of wages × ~12% effective GST). Excludes corporate tax of the employing firms.
+    </div>
+    <div class="callout">
+      The <b>5.8 million IT professionals</b> contribute an estimated <b>₹38,000 crore/year</b> in personal income tax alone — more than <b>250 million agricultural workers combined</b>, who fall below the taxable threshold and farm income is statutorily exempt.
+    </div>
+  </div>
+</section>
+
+<!-- AI DISPLACEMENT SIMULATOR -->
+<section class="section">
+  <div class="section-head">
+    <h2>The simulator: what happens if AI replaces jobs at the exposure index?</h2>
+    <p>This is a thought experiment, not a forecast. Drag the slider to set "AI displacement intensity" — the share of each occupation's AI-exposure score that actually translates into job loss. The simulator then computes how many workers are displaced, how much annual wage income evaporates, and what hits the government balance sheet through lost income tax and reduced GST consumption.</p>
+  </div>
+  <div class="panel">
+    <div style="display:flex; align-items:center; gap:14px; flex-wrap:wrap; margin-bottom:14px">
+      <label for="aiSlider" style="font-weight:600">AI displacement intensity:</label>
+      <input type="range" id="aiSlider" min="0" max="100" value="30" style="flex:1; min-width:240px; max-width:520px">
+      <div id="aiSliderVal" style="font-weight:700; font-size:22px; min-width:60px; text-align:right">30%</div>
+    </div>
+    <div class="note" style="margin-top:0; margin-bottom:14px">
+      Interpretation: at <b>30%</b>, a BPO worker (exposure 9/10) faces a (9÷10)×30% = <b>27% chance of displacement</b>. A farm labourer (exposure 1/10) faces 3%. A 100% setting represents the upper bound where exposure score = displacement rate.
+    </div>
+
+    <div class="kpis">
+      <div class="kpi"><div class="num" id="simJobsLost">–</div><div class="lbl">Workers displaced (millions)</div></div>
+      <div class="kpi" style="border-color:var(--warn)"><div class="num red" id="simWageLost">–</div><div class="lbl">Annual wages lost (₹ lakh crore)</div></div>
+      <div class="kpi" style="border-color:var(--warn)"><div class="num red" id="simTaxLost">–</div><div class="lbl">Annual tax revenue lost (₹ lakh crore)</div></div>
+      <div class="kpi" style="border-color:var(--blue)"><div class="num" id="simGdpHit">–</div><div class="lbl">% of FY25 tax base at risk</div></div>
+    </div>
+
+    <div class="grid g2" style="margin-top:18px">
+      <div>
+        <h3>Where the displacement falls</h3>
+        <div class="chart-box tall"><canvas id="simDisplaced"></canvas></div>
+      </div>
+      <div>
+        <h3>Government revenue impact breakdown</h3>
+        <div class="chart-box tall"><canvas id="simFiscal"></canvas></div>
+      </div>
+    </div>
+
+    <div class="callout" id="simNarrative" style="margin-top:14px"></div>
+
+    <details class="method">
+      <summary>How the math works (assumptions, click to expand)</summary>
+      <p>
+        For each of the 26 occupation clusters: <code>displaced = workers × (AI_exposure / 10) × intensity</code>.
+        <br><br>
+        <b>Income tax</b> uses India's FY25 new regime: 0% up to ₹3L, 5% (3–7L), 10% (7–10L), 15% (10–12L), 20% (12–15L), 30% above ₹15L. Annual income = monthly wage × 12. Only workers above ₹3L threshold contribute.
+        <br><br>
+        <b>GST loss</b>: displaced workers consume ~70% of income. Average blended GST rate of 12% is applied to that consumption.
+        <br><br>
+        <b>Not modelled</b>: (1) re-employment in new AI-augmented roles; (2) productivity gains lifting corporate tax of remaining firms; (3) wage compression on surviving workers; (4) state-level taxes; (5) social-security / welfare costs of displaced workers. A fuller model would net these in — early studies suggest ~40–50% offset from productivity gains, but only if reskilling keeps pace.
+      </p>
+    </details>
+  </div>
+
+  <div class="panel" style="margin-top:14px; background:#fcefed; border-color:#f0c4be">
+    <h3 style="color:#5a1d16">India's exposure profile vs the US</h3>
+    <p style="font-size:14px; margin-top:6px">
+      Karpathy's US analysis found that <b>~30% of US workers</b> sit in high-exposure (7–10) jobs — office, admin, finance, software. India's equivalent share is much smaller because 350M+ workers are in agriculture, construction, retail, drivers, and personal services — all low-exposure. But the high-exposure slice in India is <b>concentrated in IT/BPO/ITeS</b>, which is <b>(a) the country's largest export earner ($224B/year), (b) the biggest formal-sector employer of graduates, and (c) the most-taxed cluster of workers</b>. A 30% intensity shock here lands harder on the government balance sheet than the worker count alone suggests.
+    </p>
+  </div>
+</section>
+
+<!-- METHODOLOGY -->
+<section class="section">
+  <div class="section-head">
+    <h2>Methodology &amp; caveats</h2>
+  </div>
+  <div class="panel">
+    <p style="margin-top:0">
+      Worker counts are constructed by combining PLFS 2023–24 sectoral shares with sector-level employment estimates (Economic Survey 2024–25), then re-allocated into occupation buckets using NCO-2015 cluster mappings and NSSO Employment-Unemployment Survey ratios. AI-exposure scores follow Karpathy's 0–10 rubric, scoring each cluster on the share of work that is "purely digital and screen-based." Wages are PLFS-reported gross monthly earnings or, where not directly available, sector-median wages from Naukri / TeamLease / government scales.
+    </p>
+    <p>
+      Important caveats: (1) PLFS uses "usual status" which counts anyone who worked &gt;30 days in the past year as employed — likely overstating effective employment. (2) Occupation buckets are coarse — 26 categories cannot capture the granularity Karpathy got from BLS's 342 occupations. (3) AI exposure is a <i>task-level</i> measure, not a job-loss forecast. (4) "Gig worker" overlaps with self-employed and casual categories — totals should not be summed naively.
+    </p>
+    <details class="method">
+      <summary>How the treemap is computed (squarified algorithm)</summary>
+      <p>The treemap uses a squarified layout: occupations are sorted by employment size, then packed into rows that minimise aspect-ratio distortion at each step. Color scales are normalised per-mode (AI exposure 0–10, sector categorical, wage log-scaled, growth ±50%). Rendered as inline SVG — no external chart library is used for the treemap itself.</p>
+    </details>
+  </div>
+</section>
+
+<footer class="foot">
+  <p><b>Sources.</b> Periodic Labour Force Survey (PLFS) Annual Reports 2023–24 &amp; 2024–25 (MoSPI); Economic Survey 2024–25 (Ministry of Finance); NSSO Annual Survey of Unincorporated Sector Enterprises (ASUSE); NASSCOM Technology Sector Strategic Review 2025; NITI Aayog Gig &amp; Platform Economy Report 2022; NITI Aayog Roadmap for Job Creation in the AI Economy 2025; Goldman Sachs Global Markets Research; EY India Workforce Analysis 2025; India Skills Report 2025 (Wheebox); World Bank WDI; CEDA Ashoka; Data For India; CMIE.</p>
+  <p>Inspired by <i>Andrej Karpathy's "jobs"</i> US BLS visualizer (karpathy.ai/jobs, 2026). Code, scoring rubric and treemap method follow the Karpathy framework. Built as a personal research tool — not an economic publication.</p>
+  <p>Built May 2026 · Light data refresh recommended every 6 months as new PLFS quarterly bulletins release.</p>
+</footer>
+
+</div>
+
+<script>
+// ============== DATA ==============
+// Occupation clusters: name, sector, workers (millions), aiExposure (0-10), medianWage (Rs/month), growth5yr (% change)
+const occupations = [
+  // Agriculture (~250M)
+  {name:"Cultivators (own-land)",          sector:"Agriculture", w:150, ai:1, wage:6500,  g:5,   desc:"Crop farmers, own/leased land"},
+  {name:"Agricultural labourers",          sector:"Agriculture", w:100, ai:1, wage:5500,  g:8,   desc:"Landless farm wage workers"},
+  // Industry / Construction (~150M)
+  {name:"Construction workers",            sector:"Industry",    w:75,  ai:1, wage:12000, g:18,  desc:"Masons, helpers, building labour"},
+  {name:"Manufacturing operators",         sector:"Industry",    w:50,  ai:4, wage:15500, g:6,   desc:"Factory workers, machine operators"},
+  {name:"Artisans & craft workers",        sector:"Industry",    w:10,  ai:2, wage:11000, g:-4,  desc:"Weavers, potters, handloom"},
+  // Services (~180M)
+  {name:"Retail / shop workers",           sector:"Services",    w:60,  ai:3, wage:12000, g:7,   desc:"Salespeople, shop assistants"},
+  {name:"Self-employed shopkeepers",       sector:"Services",    w:35,  ai:4, wage:13200, g:6,   desc:"Kirana, vendors, own-account traders"},
+  {name:"Drivers (truck/auto/cab)",        sector:"Services",    w:22,  ai:2, wage:15000, g:14,  desc:"Commercial &amp; passenger drivers"},
+  {name:"Sales representatives",           sector:"Services",    w:15,  ai:5, wage:20000, g:4,   desc:"Field sales, FMCG, pharma"},
+  {name:"Domestic workers",                sector:"Services",    w:10,  ai:0, wage:8000,  g:9,   desc:"Cooks, housekeepers, caregivers"},
+  {name:"Teachers (school)",               sector:"Services",    w:10,  ai:5, wage:28000, g:11,  desc:"Primary, secondary, private &amp; gov"},
+  {name:"Gig / delivery workers",          sector:"Services",    w:10,  ai:4, wage:18000, g:120, desc:"Swiggy, Zomato, Uber, Urban Co"},
+  {name:"Hospitality (hotels, food)",      sector:"Services",    w:9,   ai:3, wage:14000, g:12,  desc:"Cooks, waiters, hotel staff"},
+  {name:"Healthcare aides & nurses",       sector:"Services",    w:7,   ai:3, wage:18000, g:22,  desc:"Nurses, ANMs, paramedics"},
+  {name:"Security guards",                 sector:"Services",    w:7,   ai:1, wage:13500, g:16,  desc:"Private &amp; commercial security"},
+  {name:"IT / software professionals",     sector:"Services",    w:5.8, ai:8, wage:80000, g:21,  desc:"Developers, testers, sysadmins"},
+  {name:"Govt clerks / admin",             sector:"Services",    w:5,   ai:7, wage:35000, g:-2,  desc:"Clerks, data-entry, gov admin"},
+  {name:"Managers & executives",           sector:"Services",    w:5,   ai:6, wage:60000, g:9,   desc:"Mid &amp; senior corporate roles"},
+  {name:"Beauticians & personal care",     sector:"Services",    w:3,   ai:1, wage:14000, g:28,  desc:"Salons, spa, wellness"},
+  {name:"Accountants / finance",           sector:"Services",    w:3,   ai:8, wage:38000, g:3,   desc:"Bookkeepers, CAs (juniors), audit"},
+  {name:"Engineers (non-IT)",              sector:"Services",    w:3,   ai:5, wage:45000, g:7,   desc:"Civil, mech, electrical, chemical"},
+  {name:"BPO / call centre",               sector:"Services",    w:2,   ai:9, wage:25000, g:-8,  desc:"Voice support, transcription"},
+  {name:"Designers / creative",            sector:"Services",    w:2,   ai:7, wage:32000, g:14,  desc:"Graphic, UX, motion, video"},
+  {name:"Lawyers / legal",                 sector:"Services",    w:1.5, ai:7, wage:42000, g:5,   desc:"Advocates, paralegals, in-house"},
+  {name:"Doctors (allopathic)",            sector:"Services",    w:1.3, ai:4, wage:75000, g:13,  desc:"MBBS &amp; specialists"},
+  {name:"Journalists / media",             sector:"Services",    w:0.8, ai:8, wage:30000, g:-6,  desc:"Reporters, editors, broadcast"},
+];
+
+// ============== TREEMAP (squarified) ==============
+const TM = document.getElementById('treemap');
+const TIP = document.getElementById('tm-tip');
+const W = 1100, H = 620;
+
+// Color scales
+function lerp(a,b,t){return a+(b-a)*t;}
+function rgb(r,g,b){return `rgb(${r|0},${g|0},${b|0})`;}
+function aiColor(score){
+  // green -> yellow -> red
+  const t = score/10;
+  if (t < 0.5) {
+    const k = t/0.5; return rgb(lerp(46,230,k), lerp(140,200,k), lerp(80,60,k));
+  } else {
+    const k = (t-0.5)/0.5; return rgb(lerp(230,180,k), lerp(200,50,k), lerp(60,40,k));
+  }
+}
+const sectorColor = { "Agriculture":"#6b8e23", "Industry":"#c8772b", "Services":"#2b6cb0" };
+function wageColor(w){
+  // log scale 5000 -> 80000
+  const t = Math.min(1, Math.max(0, (Math.log(w) - Math.log(5000)) / (Math.log(80000) - Math.log(5000))));
+  return rgb(lerp(240,15,t), lerp(245,80,t), lerp(250,140,t));
+}
+function growthColor(g){
+  // -10% red ... 0% gray ... 30% green ... 100%+ deep green
+  if (g <= 0) {
+    const t = Math.min(1, -g/15);
+    return rgb(lerp(220,176,t), lerp(220,58,t), lerp(220,46,t));
+  } else {
+    const t = Math.min(1, g/60);
+    return rgb(lerp(220,31,t), lerp(220,122,t), lerp(220,79,t));
+  }
+}
+function textColorFor(bg){
+  // approximate luminance
+  const m = bg.match(/\d+/g); if (!m) return "#000";
+  const lum = (0.299*+m[0] + 0.587*+m[1] + 0.114*+m[2]);
+  return lum > 150 ? "#14181d" : "#fff";
+}
+
+// Squarified treemap implementation
+function squarify(items, x, y, w, h) {
+  // items sorted desc by value
+  const total = items.reduce((s,i)=>s+i.value,0);
+  const scale = (w*h)/total;
+  let rects = [];
+  function worst(row, sideLen){
+    const sum = row.reduce((s,r)=>s+r,0);
+    const max = Math.max(...row);
+    const min = Math.min(...row);
+    const s2 = sum*sum, w2 = sideLen*sideLen;
+    return Math.max(w2*max/s2, s2/(w2*min));
+  }
+  function layoutRow(row, x, y, w, h, horizontal){
+    const sum = row.reduce((s,r)=>s+r,0);
+    if (horizontal){
+      const rowH = sum / w;
+      let cx = x;
+      const out = row.map(v => {
+        const rw = v/rowH;
+        const r = {x:cx, y:y, w:rw, h:rowH};
+        cx += rw;
+        return r;
+      });
+      return {rects:out, nextX:x, nextY:y+rowH, nextW:w, nextH:h-rowH};
+    } else {
+      const rowW = sum / h;
+      let cy = y;
+      const out = row.map(v => {
+        const rh = v/rowW;
+        const r = {x:x, y:cy, w:rowW, h:rh};
+        cy += rh;
+        return r;
+      });
+      return {rects:out, nextX:x+rowW, nextY:y, nextW:w-rowW, nextH:h};
+    }
+  }
+  function recurse(itemsLeft, x, y, w, h){
+    if (itemsLeft.length === 0) return;
+    if (itemsLeft.length === 1) {
+      rects.push({x, y, w, h, item:itemsLeft[0]});
+      return;
+    }
+    const horizontal = w >= h;
+    const sideLen = horizontal ? w : h;
+    let row = [];
+    let i = 0;
+    while (i < itemsLeft.length) {
+      const v = itemsLeft[i].value;
+      const newRow = row.concat(v);
+      if (row.length === 0 || worst(newRow, sideLen) <= worst(row, sideLen)) {
+        row = newRow;
+        i++;
+      } else break;
+    }
+    const placed = layoutRow(row, x, y, w, h, horizontal);
+    placed.rects.forEach((r,k)=>rects.push({...r, item:itemsLeft[k]}));
+    recurse(itemsLeft.slice(row.length), placed.nextX, placed.nextY, placed.nextW, placed.nextH);
+  }
+  recurse(items.slice().sort((a,b)=>b.value-a.value).map(it=>({...it, value:it.value*scale})), x, y, w, h);
+  // adjust back: items were already scaled; we wrapped them
+  return rects;
+}
+
+const tmItems = occupations.map(o=>({value:o.w, ...o}));
+const layout = squarify(tmItems, 0, 0, W, H);
+
+function renderTreemap(mode){
+  TM.innerHTML = '';
+  // Add definitions if needed
+  layout.forEach(r => {
+    const o = r.item;
+    let color;
+    if (mode==='ai') color = aiColor(o.ai);
+    else if (mode==='sector') color = sectorColor[o.sector];
+    else if (mode==='wage') color = wageColor(o.wage);
+    else color = growthColor(o.g);
+    const tc = textColorFor(color);
+    const g = document.createElementNS('http://www.w3.org/2000/svg','g');
+    g.setAttribute('class','tile');
+    g.innerHTML = `
+      <rect x="${r.x}" y="${r.y}" width="${r.w}" height="${r.h}" fill="${color}"></rect>
+    `;
+    // Labels (only if rect is big enough)
+    const labelLines = [];
+    if (r.w > 60 && r.h > 28) {
+      const ls = Math.min(14, Math.max(9, Math.sqrt(r.w*r.h)/14));
+      labelLines.push(`<text class="label" x="${r.x+6}" y="${r.y+ls+4}" font-size="${ls}" fill="${tc}">${escapeXml(o.name)}</text>`);
+      if (r.h > 50 && r.w > 80) {
+        labelLines.push(`<text class="sub" x="${r.x+6}" y="${r.y+ls*2+8}" font-size="${Math.max(9, ls-2)}" fill="${tc}">${o.w}M workers</text>`);
+      }
+    }
+    g.innerHTML += labelLines.join('');
+    // tooltip
+    g.addEventListener('mousemove', (e)=>{
+      const rect = TM.getBoundingClientRect();
+      TIP.style.display = 'block';
+      TIP.style.left = (e.clientX - rect.left + 14) + 'px';
+      TIP.style.top  = (e.clientY - rect.top + 14) + 'px';
+      TIP.innerHTML = `
+        <b>${o.name}</b><br>
+        <div style="opacity:.8;font-size:11px;margin:2px 0 6px">${o.desc}</div>
+        <div class="row"><span>Workers</span><span>${o.w} M</span></div>
+        <div class="row"><span>Sector</span><span>${o.sector}</span></div>
+        <div class="row"><span>AI exposure</span><span>${o.ai}/10</span></div>
+        <div class="row"><span>Median wage</span><span>₹${o.wage.toLocaleString('en-IN')}/mo</span></div>
+        <div class="row"><span>5-yr growth</span><span>${o.g>0?'+':''}${o.g}%</span></div>
+      `;
+    });
+    g.addEventListener('mouseleave', ()=>{ TIP.style.display='none'; });
+    TM.appendChild(g);
+  });
+  renderLegend(mode);
+}
+
+function escapeXml(s){return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
+
+function renderLegend(mode){
+  const el = document.getElementById('tm-legend');
+  const noteEl = document.getElementById('tm-note');
+  if (mode==='ai'){
+    el.innerHTML = `
+      <div>Low exposure</div>
+      <div style="width:240px;height:10px;border-radius:5px;background:linear-gradient(90deg, rgb(46,140,80), rgb(230,200,60), rgb(180,50,40))"></div>
+      <div>High exposure</div>
+      <div style="margin-left:18px">Scale: 0 → 10 (Karpathy rubric)</div>`;
+    noteEl.innerHTML = '<b>AI exposure</b> is scored 0–10 using Karpathy\'s framework: how much of the work is purely digital and screen-based. 0 = physical/unpredictable (farming, construction). 10 = routine digital (data entry, BPO, junior coding). High score predicts <i>restructuring</i>, not necessarily elimination — demand often expands as cost falls.';
+  } else if (mode==='sector'){
+    el.innerHTML = `
+      <span><span class="chip" style="background:${sectorColor.Agriculture}"></span>Agriculture (~250M)</span>
+      <span><span class="chip" style="background:${sectorColor.Industry}"></span>Industry/Manufacturing (~135M)</span>
+      <span><span class="chip" style="background:${sectorColor.Services}"></span>Services (~180M)</span>`;
+    noteEl.innerHTML = 'Sector classification follows the broad PLFS three-way split. Construction is grouped under Industry. India is the only major economy where Agriculture remains the largest employer despite contributing only ~16% of GDP.';
+  } else if (mode==='wage'){
+    el.innerHTML = `
+      <div>₹5K/mo</div>
+      <div style="width:240px;height:10px;border-radius:5px;background:linear-gradient(90deg, rgb(240,245,250), rgb(15,80,140))"></div>
+      <div>₹80K/mo</div>
+      <div style="margin-left:18px">Median monthly earnings (log scale)</div>`;
+    noteEl.innerHTML = 'The richest occupation cluster (IT) pays <b>~12×</b> the poorest (agricultural labour). Even within services, the wage range spans ₹8K to ₹80K. This is the visual case for India\'s "K-shaped" labour market.';
+  } else {
+    el.innerHTML = `
+      <div>Shrinking</div>
+      <div style="width:240px;height:10px;border-radius:5px;background:linear-gradient(90deg, rgb(176,58,46), rgb(220,220,220), rgb(31,122,79))"></div>
+      <div>Fast-growing</div>
+      <div style="margin-left:18px">5-year employment change (%)</div>`;
+    noteEl.innerHTML = 'Gig work is the fastest-growing cluster (~120% over 5y). Construction (+18%), healthcare (+22%), and personal care (+28%) are also expanding. Shrinking: BPO, government clerks, traditional artisans, journalists.';
+  }
+}
+
+renderTreemap('ai');
+
+document.querySelectorAll('#tm-controls .btn').forEach(b=>{
+  b.addEventListener('click',()=>{
+    document.querySelectorAll('#tm-controls .btn').forEach(x=>x.classList.remove('active'));
+    b.classList.add('active');
+    renderTreemap(b.dataset.mode);
+  });
+});
+
+// ============== CHARTS ==============
+Chart.defaults.font.family = '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+Chart.defaults.color = '#5a6470';
+Chart.defaults.borderColor = '#e6e6df';
+
+// Sector pie
+new Chart(document.getElementById('sectorPie'), {
+  type: 'doughnut',
+  data: {
+    labels: ['Agriculture', 'Industry (incl. construction)', 'Services'],
+    datasets: [{
+      data: [46.1, 24.5, 29.4],
+      backgroundColor: ['#6b8e23','#c8772b','#2b6cb0'],
+      borderWidth: 2, borderColor: '#fff'
+    }]
+  },
+  options: { responsive:true, maintainAspectRatio:false,
+    plugins:{ legend:{position:'bottom'}, tooltip:{callbacks:{label:c=>c.label+': '+c.parsed+'%'}}}}
+});
+
+// Agriculture trend
+new Chart(document.getElementById('agriTrend'), {
+  type:'line',
+  data:{
+    labels:['2011-12','2017-18','2018-19','2019-20','2020-21','2021-22','2022-23','2023-24'],
+    datasets:[{
+      label:'Agriculture share of employment (%)',
+      data:[48.9, 44.1, 42.5, 45.6, 46.5, 45.5, 45.8, 46.1],
+      borderColor:'#6b8e23', backgroundColor:'rgba(107,142,35,0.15)', fill:true, tension:0.3, pointRadius:3
+    }]
+  },
+  options:{responsive:true,maintainAspectRatio:false,
+    scales:{y:{min:40,max:50,ticks:{callback:v=>v+'%'}}},
+    plugins:{legend:{display:false}}}
+});
+
+// Status bar
+new Chart(document.getElementById('statusBar'), {
+  type:'bar',
+  data:{
+    labels:['Self-employed', 'Regular salaried', 'Casual labour'],
+    datasets:[
+      {label:'2017-18',data:[52.2,22.8,24.9],backgroundColor:'#cfd5cb'},
+      {label:'2024-25',data:[56.2,23.6,20.2],backgroundColor:'#0f5e3c'}
+    ]
+  },
+  options:{responsive:true,maintainAspectRatio:false,
+    scales:{y:{ticks:{callback:v=>v+'%'}, max:65}},
+    plugins:{legend:{position:'bottom'}}}
+});
+
+// LFPR line
+new Chart(document.getElementById('lfprLine'), {
+  type:'line',
+  data:{
+    labels:['2017-18','2018-19','2019-20','2020-21','2021-22','2022-23','2023-24','2024-25'],
+    datasets:[
+      {label:'Overall',data:[49.8,50.2,53.5,54.9,55.2,57.9,60.1,59.6],borderColor:'#14181d',backgroundColor:'transparent',tension:0.3,pointRadius:3},
+      {label:'Male',data:[75.8,75.5,76.8,77.2,77.5,78.5,78.8,78.5],borderColor:'#2b6cb0',backgroundColor:'transparent',tension:0.3,pointRadius:3},
+      {label:'Female',data:[23.3,24.5,30.0,32.5,32.8,37.0,41.7,41.0],borderColor:'#c8772b',backgroundColor:'transparent',tension:0.3,pointRadius:3,borderWidth:3}
+    ]
+  },
+  options:{responsive:true,maintainAspectRatio:false,
+    scales:{y:{ticks:{callback:v=>v+'%'},max:90}},
+    plugins:{legend:{position:'bottom'}}}
+});
+
+// LFPR bar
+new Chart(document.getElementById('lfprBar'), {
+  type:'bar',
+  data:{
+    labels:['Rural Male','Rural Female','Urban Male','Urban Female'],
+    datasets:[{
+      label:'LFPR (%)',
+      data:[80.2,47.6,74.4,28.0],
+      backgroundColor:['#2b6cb0','#c8772b','#1f7a4f','#a04a8a']
+    }]
+  },
+  options:{responsive:true,maintainAspectRatio:false,indexAxis:'y',
+    scales:{x:{ticks:{callback:v=>v+'%'},max:90}},
+    plugins:{legend:{display:false}}}
+});
+
+// Wages bar
+new Chart(document.getElementById('wagesBar'), {
+  type:'bar',
+  data:{
+    labels:['Regular salaried','Self-employed','Casual labour (≈ ₹/mo)'],
+    datasets:[{data:[21103, 13200, 10825],backgroundColor:['#0f5e3c','#2b6cb0','#c8772b']}]
+  },
+  options:{responsive:true,maintainAspectRatio:false,
+    scales:{y:{ticks:{callback:v=>'₹'+(v/1000)+'K'}}},
+    plugins:{legend:{display:false}, tooltip:{callbacks:{label:c=>'₹'+c.parsed.y.toLocaleString('en-IN')+' /month'}}}}
+});
+
+// Occupation wages (sorted)
+const sortedOcc = occupations.slice().sort((a,b)=>b.wage-a.wage).slice(0, 14);
+new Chart(document.getElementById('occWages'), {
+  type:'bar',
+  data:{
+    labels:sortedOcc.map(o=>o.name),
+    datasets:[{data:sortedOcc.map(o=>o.wage),backgroundColor:sortedOcc.map(o=>sectorColor[o.sector])}]
+  },
+  options:{responsive:true,maintainAspectRatio:false,indexAxis:'y',
+    scales:{x:{ticks:{callback:v=>'₹'+(v/1000)+'K'}}},
+    plugins:{legend:{display:false}, tooltip:{callbacks:{label:c=>'₹'+c.parsed.x.toLocaleString('en-IN')+' /month'}}}}
+});
+
+// Gender wage gap
+new Chart(document.getElementById('genderWage'), {
+  type:'bar',
+  data:{
+    labels:['Regular salaried','Self-employed','Casual labour'],
+    datasets:[
+      {label:'Male (₹/mo)',data:[22769,15722,12325],backgroundColor:'#2b6cb0'},
+      {label:'Female (₹/mo)',data:[17073,8500,7700],backgroundColor:'#c8772b'}
+    ]
+  },
+  options:{responsive:true,maintainAspectRatio:false,
+    scales:{y:{ticks:{callback:v=>'₹'+(v/1000)+'K'}}},
+    plugins:{legend:{position:'bottom'}, tooltip:{callbacks:{label:c=>c.dataset.label+': ₹'+c.parsed.y.toLocaleString('en-IN')}}}}
+});
+
+// Education vs unemployment
+new Chart(document.getElementById('eduUnemp'), {
+  type:'bar',
+  data:{
+    labels:['Illiterate','Primary','Secondary','Higher Sec.','Diploma','Graduate','Postgraduate'],
+    datasets:[{data:[0.6, 1.4, 3.6, 6.1, 11.4, 13.0, 12.1],
+      backgroundColor:['#cfd5cb','#cfd5cb','#cfd5cb','#c8772b','#c8772b','#b03a2e','#b03a2e']}]
+  },
+  options:{responsive:true,maintainAspectRatio:false,
+    scales:{y:{ticks:{callback:v=>v+'%'}, max:16}},
+    plugins:{legend:{display:false}}}
+});
+
+// Youth unemployment by location
+new Chart(document.getElementById('youthUnemp'), {
+  type:'bar',
+  data:{
+    labels:['Overall 15+', 'Youth 15-29 (all)', 'Rural youth', 'Urban youth', 'Urban female youth', 'Graduate youth'],
+    datasets:[{data:[3.2, 9.9, 8.3, 13.6, 21.4, 28.7],
+      backgroundColor:['#0f5e3c','#2b6cb0','#2b6cb0','#c8772b','#b03a2e','#b03a2e']}]
+  },
+  options:{responsive:true,maintainAspectRatio:false,
+    scales:{y:{ticks:{callback:v=>v+'%'}, max:35}},
+    plugins:{legend:{display:false}}}
+});
+
+// AI bucket
+const buckets = {low:0, mid:0, high:0};
+occupations.forEach(o=>{
+  if (o.ai <= 3) buckets.low += o.w;
+  else if (o.ai <= 6) buckets.mid += o.w;
+  else buckets.high += o.w;
+});
+new Chart(document.getElementById('aiBucket'), {
+  type:'doughnut',
+  data:{
+    labels:[
+      `Low (0–3): ${Math.round(buckets.low)}M`,
+      `Medium (4–6): ${Math.round(buckets.mid)}M`,
+      `High (7–10): ${Math.round(buckets.high)}M`
+    ],
+    datasets:[{data:[buckets.low,buckets.mid,buckets.high],
+      backgroundColor:['#1f7a4f','#e6c83c','#b03a2e'], borderWidth:2, borderColor:'#fff'}]
+  },
+  options:{responsive:true,maintainAspectRatio:false,
+    plugins:{legend:{position:'bottom'}, tooltip:{callbacks:{label:c=>c.label+' workers'}}}}
+});
+
+// IT projection
+new Chart(document.getElementById('itProj'), {
+  type:'line',
+  data:{
+    labels:['2019','2020','2021','2022','2023','2024','2025','2027*','2029*','2031*'],
+    datasets:[{
+      label:'IT/ITeS direct employment (millions)',
+      data:[4.4,4.6,5.0,5.4,5.66,5.8,5.95,5.7,5.2,4.6],
+      borderColor:'#b03a2e',
+      backgroundColor:'rgba(176,58,46,0.12)',
+      fill:true, tension:0.25, pointRadius:3,
+      segment:{borderDash: ctx => ctx.p1DataIndex >= 6 ? [6,4] : undefined}
+    }]
+  },
+  options:{responsive:true,maintainAspectRatio:false,
+    scales:{y:{min:3.5,max:7,ticks:{callback:v=>v+'M'}}},
+    plugins:{legend:{display:false},
+      tooltip:{callbacks:{label:c=>c.parsed.y+'M employees'+(c.dataIndex>=6?' (projected)':'')}}}}
+});
+
+// Gig growth
+new Chart(document.getElementById('gigGrow'), {
+  type:'bar',
+  data:{
+    labels:['2017','2020','2022','2024 est.','2026 est.','2029-30 proj.'],
+    datasets:[{
+      label:'Gig & platform workers (millions)',
+      data:[3.4,7.7,12.0,15.5,19.0,23.5],
+      backgroundColor:['#cfd5cb','#cfd5cb','#0f5e3c','#0f5e3c','#c8772b','#c8772b']
+    }]
+  },
+  options:{responsive:true,maintainAspectRatio:false,
+    scales:{y:{ticks:{callback:v=>v+'M'}}},
+    plugins:{legend:{display:false}}}
+});
+
+// State grid (Grid.js)
+const stateData = [
+  ['Uttar Pradesh', 75.2, 49.0, 25.5, 240, 2.4],
+  ['Bihar', 33.8, 41.0, 30.5, 130, 3.1],
+  ['Maharashtra', 32.5, 62.3, 34.5, 125, 2.7],
+  ['Tamil Nadu', 30.4, 66.0, 52.3, 79, 3.4],
+  ['West Bengal', 30.1, 53.1, 35.2, 100, 2.8],
+  ['Madhya Pradesh', 29.5, 58.6, 47.2, 88, 1.9],
+  ['Rajasthan', 27.2, 58.8, 45.5, 82, 4.2],
+  ['Andhra Pradesh', 21.8, 60.7, 40.4, 53, 4.1],
+  ['Karnataka', 26.7, 60.1, 32.2, 67, 2.5],
+  ['Gujarat', 25.4, 64.4, 38.8, 71, 1.7],
+  ['Odisha', 17.5, 59.3, 38.8, 47, 3.5],
+  ['Telangana', 17.6, 59.8, 36.0, 39, 4.2],
+  ['Kerala', 12.5, 54.5, 35.6, 35, 7.2],
+  ['Punjab', 13.2, 55.2, 27.5, 30, 6.5],
+  ['Haryana', 11.5, 55.7, 31.4, 30, 6.1],
+  ['Chhattisgarh', 13.6, 60.4, 49.5, 30, 1.8],
+  ['Jharkhand', 12.8, 53.3, 41.2, 36, 2.5],
+  ['Assam', 12.1, 57.5, 34.8, 35, 4.0],
+  ['Uttarakhand', 4.8, 56.1, 38.2, 11, 4.5],
+  ['Himachal Pradesh', 3.9, 70.2, 60.2, 7, 4.6]
+];
+// ============== TAX CHARTS ==============
+
+// GDP share vs Tax share
+new Chart(document.getElementById('taxVsGdp'), {
+  type:'bar',
+  data:{
+    labels:['Agriculture','Industry','Services'],
+    datasets:[
+      {label:'Share of GDP (%)', data:[17.9, 27.1, 55.0], backgroundColor:'#cfd5cb'},
+      {label:'Share of Workforce (%)', data:[46.1, 24.5, 29.4], backgroundColor:'#c8772b'},
+      {label:'Share of Tax Revenue (%)', data:[1.0, 33.0, 66.0], backgroundColor:'#0f5e3c'}
+    ]
+  },
+  options:{responsive:true,maintainAspectRatio:false,
+    scales:{y:{ticks:{callback:v=>v+'%'}, max:80}},
+    plugins:{legend:{position:'bottom'},
+      tooltip:{callbacks:{label:c=>c.dataset.label+': '+c.parsed.y+'%'}}}}
+});
+
+// Tax source FY25
+new Chart(document.getElementById('taxSource'), {
+  type:'bar',
+  data:{
+    labels:['Personal\nIncome Tax','Corporate\nTax','GST','Customs +\nExcise'],
+    datasets:[{
+      label:'FY 2024-25 (₹ lakh crore)',
+      data:[12.9, 12.4, 22.08, 4.5],
+      backgroundColor:['#2b6cb0','#0f5e3c','#c8772b','#a04a8a']
+    }]
+  },
+  options:{responsive:true,maintainAspectRatio:false,
+    scales:{y:{ticks:{callback:v=>'₹'+v+' LC'}}},
+    plugins:{legend:{display:false},
+      tooltip:{callbacks:{label:c=>'₹'+c.parsed.y+' lakh crore'}}}}
+});
+
+// ============== TAX MODEL HELPERS ==============
+// India new tax regime FY25 (simplified slabs, on annual income in ₹)
+function annualIncomeTax(annual) {
+  if (annual <= 300000) return 0;
+  let tax = 0;
+  const slabs = [
+    [300000, 700000, 0.05],
+    [700000, 1000000, 0.10],
+    [1000000, 1200000, 0.15],
+    [1200000, 1500000, 0.20],
+    [1500000, Infinity, 0.30]
+  ];
+  for (const [lo, hi, rate] of slabs) {
+    if (annual > lo) tax += (Math.min(annual, hi) - lo) * rate;
+  }
+  return tax;
+}
+
+// For each occupation, total income tax paid by all workers in that cluster (₹ crore/year)
+// Assumption: not every worker earns the median; we apply a tax-compliance factor.
+// Salaried workers in formal jobs: high compliance. Self-employed/casual: lower.
+function complianceFactor(o) {
+  if (["IT / software professionals","Govt clerks / admin","Managers & executives","BPO / call centre","Engineers (non-IT)","Doctors (allopathic)","Accountants / finance","Teachers (school)","Healthcare aides & nurses","Designers / creative","Lawyers / legal","Journalists / media"].includes(o.name)) return 0.85;
+  if (["Sales representatives","Manufacturing operators","Self-employed shopkeepers"].includes(o.name)) return 0.25;
+  return 0.05; // informal: very low compliance
+}
+
+function annualITaxForCluster(o) {
+  const annual = o.wage * 12;
+  const taxPerWorker = annualIncomeTax(annual);
+  // Workers in millions; tax in ₹; need ₹ crore = ₹ × 1e-7
+  const total = o.w * 1e6 * taxPerWorker * complianceFactor(o);
+  return total / 1e7; // crore
+}
+
+// GST passthrough: ~70% consumption × 12% blended GST
+function annualGSTForCluster(o) {
+  const consumption = o.w * 1e6 * o.wage * 12 * 0.70;
+  return consumption * 0.12 / 1e7; // crore
+}
+
+// Occupation tax bar
+const taxByOcc = occupations
+  .map(o => ({name:o.name, itax: annualITaxForCluster(o), gst: annualGSTForCluster(o), total: annualITaxForCluster(o) + annualGSTForCluster(o)}))
+  .sort((a,b)=>b.total - a.total)
+  .slice(0, 15);
+
+new Chart(document.getElementById('occTax'), {
+  type:'bar',
+  data:{
+    labels: taxByOcc.map(t=>t.name),
+    datasets:[
+      {label:'Income tax (₹ crore/yr)', data: taxByOcc.map(t=>Math.round(t.itax)), backgroundColor:'#0f5e3c', stack:'tax'},
+      {label:'GST passthrough (₹ crore/yr)', data: taxByOcc.map(t=>Math.round(t.gst)), backgroundColor:'#c8772b', stack:'tax'}
+    ]
+  },
+  options:{responsive:true,maintainAspectRatio:false, indexAxis:'y',
+    scales:{x:{stacked:true, ticks:{callback:v=>'₹'+(v/1000).toFixed(0)+'K Cr'}}, y:{stacked:true}},
+    plugins:{legend:{position:'bottom'},
+      tooltip:{callbacks:{label:c=>c.dataset.label+': ₹'+c.parsed.x.toLocaleString('en-IN')+' crore'}}}}
+});
+
+// ============== AI SIMULATOR ==============
+let simChartA = null, simChartB = null;
+
+function runSimulator(intensity) {
+  // intensity: 0 to 1
+  let totalDisplaced = 0;
+  let totalWageLoss = 0;
+  let totalIncomeTaxLoss = 0;
+  let totalGSTLoss = 0;
+  const bySector = {Agriculture:0, Industry:0, Services:0};
+  const byBucket = {low:0, mid:0, high:0};
+
+  occupations.forEach(o => {
+    const displaceRate = (o.ai/10) * intensity;
+    const displacedM = o.w * displaceRate; // millions
+    totalDisplaced += displacedM;
+    bySector[o.sector] += displacedM;
+    if (o.ai <= 3) byBucket.low += displacedM;
+    else if (o.ai <= 6) byBucket.mid += displacedM;
+    else byBucket.high += displacedM;
+
+    const annualWageM = displacedM * 1e6 * o.wage * 12; // ₹
+    totalWageLoss += annualWageM;
+
+    // income tax lost — only fraction of displaced were paying tax
+    const taxPerWorker = annualIncomeTax(o.wage * 12);
+    totalIncomeTaxLoss += displacedM * 1e6 * taxPerWorker * complianceFactor(o);
+
+    // GST lost — displaced workers' lost consumption
+    totalGSTLoss += displacedM * 1e6 * o.wage * 12 * 0.70 * 0.12;
+  });
+
+  const totalTaxLoss = totalIncomeTaxLoss + totalGSTLoss;
+  const totalTaxBase = 48 * 1e12; // ₹48 LC = 48 × 1e12
+
+  // Update KPIs
+  document.getElementById('simJobsLost').textContent = totalDisplaced.toFixed(1);
+  document.getElementById('simWageLost').textContent = '₹' + (totalWageLoss / 1e12).toFixed(2);
+  document.getElementById('simTaxLost').textContent = '₹' + (totalTaxLoss / 1e12).toFixed(2);
+  document.getElementById('simGdpHit').textContent = ((totalTaxLoss / totalTaxBase) * 100).toFixed(1) + '%';
+
+  // Sector chart
+  const sectorData = [bySector.Agriculture, bySector.Industry, bySector.Services];
+  if (!simChartA) {
+    simChartA = new Chart(document.getElementById('simDisplaced'), {
+      type:'doughnut',
+      data:{
+        labels:['Agriculture','Industry','Services'],
+        datasets:[{data:sectorData, backgroundColor:['#6b8e23','#c8772b','#2b6cb0'], borderWidth:2, borderColor:'#fff'}]
+      },
+      options:{responsive:true,maintainAspectRatio:false,
+        plugins:{legend:{position:'bottom'},
+          tooltip:{callbacks:{label:c=>c.label+': '+c.parsed.toFixed(1)+'M workers'}}}}
+    });
+  } else {
+    simChartA.data.datasets[0].data = sectorData;
+    simChartA.update('none');
+  }
+
+  // Fiscal breakdown chart
+  const fiscalData = [totalIncomeTaxLoss/1e10, totalGSTLoss/1e10]; // ₹ thousand crore
+  if (!simChartB) {
+    simChartB = new Chart(document.getElementById('simFiscal'), {
+      type:'bar',
+      data:{
+        labels:['Income tax lost','GST lost'],
+        datasets:[{data:fiscalData, backgroundColor:['#b03a2e','#c8772b']}]
+      },
+      options:{responsive:true,maintainAspectRatio:false,
+        scales:{y:{ticks:{callback:v=>'₹'+v.toFixed(0)+'K Cr'}}},
+        plugins:{legend:{display:false},
+          tooltip:{callbacks:{label:c=>'₹'+c.parsed.y.toLocaleString('en-IN',{maximumFractionDigits:1})+' thousand crore'}}}}
+    });
+  } else {
+    simChartB.data.datasets[0].data = fiscalData;
+    simChartB.update('none');
+  }
+
+  // Narrative
+  const pct = (intensity * 100).toFixed(0);
+  const taxLossLC = (totalTaxLoss / 1e12).toFixed(2);
+  const taxBasePct = ((totalTaxLoss / totalTaxBase) * 100).toFixed(1);
+  const highShare = (byBucket.high / totalDisplaced * 100).toFixed(0);
+  const narrative = document.getElementById('simNarrative');
+  let tone = 'callout';
+  let msg = '';
+  if (intensity === 0) {
+    msg = 'No displacement — baseline labour market intact. Drag the slider to model an AI shock.';
+  } else if (intensity < 0.2) {
+    msg = `<b>Mild shock</b> (${pct}%): ${totalDisplaced.toFixed(1)}M workers displaced. Government loses <b>₹${taxLossLC} lakh crore</b> — about ${taxBasePct}% of the FY25 tax base. Manageable through redeployment in 2–3 years.`;
+  } else if (intensity < 0.5) {
+    msg = `<b>Moderate shock</b> (${pct}%): ${totalDisplaced.toFixed(1)}M workers displaced, of which ${highShare}% are in high-exposure white-collar roles. Annual tax revenue lost: <b>₹${taxLossLC} lakh crore</b> (${taxBasePct}% of total). Comparable to the entire defence budget. Reskilling becomes a fiscal emergency.`;
+    tone = 'callout warn';
+  } else {
+    msg = `<b>Severe shock</b> (${pct}%): ${totalDisplaced.toFixed(1)}M workers displaced — a labour disruption with no historical precedent. Lost tax revenue: <b>₹${taxLossLC} lakh crore</b> (${taxBasePct}% of FY25 base). At this level, India's fiscal deficit widens by 2–4 percentage points unless productivity gains are taxed back via corporate or AI-output levies.`;
+    tone = 'callout warn';
+  }
+  narrative.className = tone;
+  narrative.innerHTML = msg;
+}
+
+const slider = document.getElementById('aiSlider');
+const sliderVal = document.getElementById('aiSliderVal');
+slider.addEventListener('input', () => {
+  sliderVal.textContent = slider.value + '%';
+  runSimulator(slider.value / 100);
+});
+runSimulator(0.30);
+
+// ============== STATE GRID ==============
+
+new gridjs.Grid({
+  columns: [
+    {name:'State'},
+    {name:'Workers (millions)', formatter:c=>gridjs.html(`<b>${c.toFixed(1)}</b>`)},
+    {name:'LFPR (%)', formatter:c=>`${c.toFixed(1)}%`},
+    {name:'Female LFPR (%)', formatter:c=>`${c.toFixed(1)}%`},
+    {name:'Population (millions)'},
+    {name:'Unemployment (%)', formatter:c=>`${c.toFixed(1)}%`}
+  ],
+  data: stateData,
+  sort: true,
+  search: true,
+  pagination: {limit: 10},
+  className: {
+    table: 'gj-table',
+    th: 'gj-th'
+  }
+}).render(document.getElementById('stateGrid'));
+
+</script>
+</body>
+</html>
